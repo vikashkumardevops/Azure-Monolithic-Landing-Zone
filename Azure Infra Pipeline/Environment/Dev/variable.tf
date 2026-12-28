@@ -1,3 +1,7 @@
 variable "rgs" {
-    type = map(any)
+  type = map(any)
+}
+
+variable "vnets" {
+  type = map(any)
 }
