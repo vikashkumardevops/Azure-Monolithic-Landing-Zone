@@ -89,3 +89,92 @@ nics = {
     }
   }
 }
+
+vms = {
+
+  vm-1 = {
+    name                            = "dev-app-vm"
+    nic_name                        = "vm-nic"
+    resource_group_name             = "dev-rg"
+    location                        = "eastus"
+    size                            = "Standard_D2als_v6"
+    admin_username                  = "adminuser"
+    admin_password                  = "azurevmtest@123"
+    disable_password_authentication = false
+    caching                         = "ReadWrite"
+    storage_account_type            = "Standard_LRS"
+    publisher                       = "Canonical"
+    offer                           = "ubuntu-24_04-lts"
+    sku                             = "server"
+    version                         = "latest"
+    tags = {
+      environment = "dev"
+    }
+  }
+
+  vm-2 = {
+    name                            = "dev-db-vm"
+    nic_name                        = "db-nic"
+    resource_group_name             = "dev-rg"
+    location                        = "eastus"
+    size                            = "Standard_D2als_v6"
+    admin_username                  = "adminuser"
+    admin_password                  = "azurevmtest@123"
+    disable_password_authentication = false
+    caching                         = "ReadWrite"
+    storage_account_type            = "Standard_LRS"
+    publisher                       = "Canonical"
+    offer                           = "ubuntu-24_04-lts"
+    sku                             = "server"
+    version                         = "latest"
+    tags = {
+      environment = "dev"
+    }
+  }
+
+}
+
+
+nsgs = {
+
+  nsg-1 = {
+    name                       = "app-vm-nsg"
+    nic_name                   = "vm-nic"
+    location                   = "eastus"
+    resource_group_name        = "dev-rg"
+    rule_name                  = "ssh-ingress"
+    priority                   = 100
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "22"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+
+    tags = {
+      environment = "dev"
+    }
+  }
+
+  nsg-2 = {
+    name                       = "db-vm-nsg"
+    nic_name                   = "db-nic"
+    location                   = "eastus"
+    resource_group_name        = "dev-rg"
+    rule_name                  = "postgres-ingress"
+    priority                   = 100
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "5432"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+
+    tags = {
+      environment = "dev"
+    }
+  }
+
+}

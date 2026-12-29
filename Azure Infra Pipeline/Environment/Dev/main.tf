@@ -26,3 +26,15 @@ module "network_interface" {
   source     = "../../Modules/azurerm_network_interface"
   nics       = var.nics
 }
+
+module "network_security_group" {
+  depends_on = [module.network_interface]
+  source     = "../../Modules/azurerm_network_security_group"
+  nsgs       = var.nsgs
+}
+
+module "linux_virtual_machine" {
+  depends_on = [module.network_interface]
+  source     = "../../Modules/azurerm_linux_virtual_machine"
+  vms        = var.vms
+}
