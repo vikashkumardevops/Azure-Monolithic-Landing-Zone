@@ -63,11 +63,12 @@ nics = {
     name                          = "vm-nic"
     location                      = "eastus"
     resource_group_name           = "dev-rg"
-    ip_name                       = "vm-ip"
+    private_ip_name               = "vm-private-ip"
     private_ip_address_allocation = "Dynamic"
     subnet_name                   = "vm-subnet"
     virtual_network_name          = "dev-vnet"
     resource_group_name           = "dev-rg"
+    public_ip_name                = "vm-public-ip"
     tags = {
       environment = "dev"
     }
@@ -77,11 +78,12 @@ nics = {
     name                          = "db-nic"
     location                      = "eastus"
     resource_group_name           = "dev-rg"
-    ip_name                       = "db-ip"
+    private_ip_name               = "db-private-ip"
     private_ip_address_allocation = "Dynamic"
     subnet_name                   = "vm-subnet"
     virtual_network_name          = "dev-vnet"
     resource_group_name           = "dev-rg"
+    public_ip_name                = "db-public-ip"
     tags = {
       environment = "dev"
     }

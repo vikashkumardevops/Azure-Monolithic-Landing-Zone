@@ -20,3 +20,9 @@ module "public_ip" {
   source     = "../../Modules/azurerm_public_ip"
   pips       = var.pips
 }
+
+module "network_interface" {
+  depends_on = [module.subnet]
+  source     = "../../Modules/azurerm_network_interface"
+  nics       = var.nics
+}
