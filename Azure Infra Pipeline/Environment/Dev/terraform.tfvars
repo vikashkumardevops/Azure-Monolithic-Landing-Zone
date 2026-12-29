@@ -2,6 +2,9 @@ rgs = {
   rg = {
     name     = "dev-rg"
     location = "eastus"
+    tags = {
+      environment = "dev"
+    }
   }
 }
 
@@ -17,7 +20,7 @@ vnets = {
 subnets = {
 
   subnet-1 = {
-    name                 = "VM-Subnet"
+    name                 = "vm-subnet"
     resource_group_name  = "dev-rg"
     virtual_network_name = "dev-vnet"
     address_prefixes     = ["10.1.1.0/24"]
@@ -25,9 +28,62 @@ subnets = {
 
 
   subnet-2 = {
-    name                 = "DB-Subnet"
+    name                 = "db-subnet"
     resource_group_name  = "dev-rg"
     virtual_network_name = "dev-vnet"
     address_prefixes     = ["10.1.2.0/24"]
+  }
+}
+
+pips = {
+  pip-1 = {
+    name                = "vm-public-ip"
+    resource_group_name = "dev-rg"
+    location            = "eastus"
+    allocation_method   = "Static"
+    tags = {
+      environment = "dev"
+    }
+  }
+
+  pip-2 = {
+    name                = "db-public-ip"
+    resource_group_name = "dev-rg"
+    location            = "eastus"
+    allocation_method   = "Static"
+    tags = {
+      environment = "dev"
+    }
+  }
+}
+
+nics = {
+
+  nic-1 = {
+    name                          = "vm-nic"
+    location                      = "eastus"
+    resource_group_name           = "dev-rg"
+    ip_name                       = "vm-ip"
+    private_ip_address_allocation = "Dynamic"
+    subnet_name                   = "vm-subnet"
+    virtual_network_name          = "dev-vnet"
+    resource_group_name           = "dev-rg"
+    tags = {
+      environment = "dev"
+    }
+  }
+
+  nic-2 = {
+    name                          = "db-nic"
+    location                      = "eastus"
+    resource_group_name           = "dev-rg"
+    ip_name                       = "db-ip"
+    private_ip_address_allocation = "Dynamic"
+    subnet_name                   = "vm-subnet"
+    virtual_network_name          = "dev-vnet"
+    resource_group_name           = "dev-rg"
+    tags = {
+      environment = "dev"
+    }
   }
 }

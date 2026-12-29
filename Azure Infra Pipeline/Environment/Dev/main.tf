@@ -14,3 +14,9 @@ module "subnet" {
   source     = "../../Modules/azurerm_subnet"
   subnets    = var.subnets
 }
+
+module "public_ip" {
+  depends_on = [module.resource_group]
+  source     = "../../Modules/azurerm_public_ip"
+  pips       = var.pips
+}

@@ -9,3 +9,11 @@ variable "vnets" {
 variable "subnets" {
   type = map(any)
 }
+
+variable "pips" {
+  type = map(any)
+}
+
+variable "nics" {
+  type = map(any)
+}
