@@ -11,6 +11,8 @@ trigger:
 - feature/*
 
 variables:
+  # - group: infra-variable -----> (We can also refer the variable group after creating the variable group in the library and providing the authorization permission to the pipeline.)
+
   # Agent Configuration
   AgentPool: "MyPool"
 
