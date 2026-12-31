@@ -1,0 +1,304 @@
+# In this pipeline, Parameters along with the conditions are added on the stages.
+
+trigger:
+- main
+- feature/*
+
+parameters:
+- name: Tfsec
+  displayName: Run TfSec?
+  type: boolean
+  default: false
+
+- name: Tflint
+  displayName: Run Tflint?
+  type: boolean
+  default: false
+
+- name: Trivy
+  displayName: Run Trivy?
+  type: boolean
+  default: false
+
+- name: Checkov
+  displayName: Run Checkov?
+  type: boolean
+  default: false
+
+- name: Gitleaks
+  displayName: Run Gitleaks?
+  type: boolean
+  default: false
+
+- name: TerraformInit
+  displayName: Run Terraform Init?
+  type: boolean
+  default: false
+
+- name: TerraformPlan
+  displayName: Run Terraform Plan?
+  type: boolean
+  default: false
+
+- name: ManualApproval
+  displayName: Manual Approval Check?
+  type: boolean
+  default: false
+
+- name: TerraformApply
+  displayName: Run Terraform Apply?
+  type: boolean
+  default: false
+
+- name: TerraformDestroy
+  displayName: Run Terraform Destroy?
+  type: boolean
+  default: false
+
+
+variables:
+  - group: infra-variable
+  # Agent Configuration
+  # AgentPool: "MyPool"
+
+  # Azure Service Connection
+  # AzureServiceConnection: "for-pipeline"
+
+  # Repository Configuration
+  # RepositoryFolder: "Azure-Infra-Pipeline"
+  # EnvironmentFolder: "Environment/Dev"
+
+  # Common Working Directory
+  # TerraformWorkingDirectory: "$(System.DefaultWorkingDirectory)/$(RepositoryFolder)/$(EnvironmentFolder)"
+
+  # Terraform Backend Configuration
+  # BackendResourceGroup: "rg-test"
+  # BackendStorageAccount: "azurermtest123"
+  # BackendContainer: "devbackend"
+  # BackendKey: "dev.tfstate"
+
+  # Approval Configuration
+  # ApprovalUsers: "vikash@hello.com"
+
+pool: $(AgentPool)
+
+stages:
+  - stage: tfsec
+    displayName: tfsec
+    dependsOn: []
+    condition: and(succeeded(), ${{ eq(parameters.Tfsec, true) }})
+    jobs:
+    - job:
+      steps:
+          # ====================================================
+          # TFSEC
+          # ====================================================
+
+          - powershell: |
+              Write-Host "===================================="
+              Write-Host "Running tfsec..."
+              Write-Host "===================================="
+
+              tfsec "$(TerraformWorkingDirectory)"
+
+            displayName: tfsec Scan
+            continueOnError: true
+
+  - stage: tflint
+    displayName: tflint
+    dependsOn: []
+    condition: and(succeeded(), ${{ eq(parameters.Tflint, true) }})
+    jobs:
+    - job:
+      steps:
+          - powershell: |
+              Write-Host "===================================="
+              Write-Host "Running TFLint..."
+              Write-Host "===================================="
+
+              Set-Location "$(TerraformWorkingDirectory)"
+
+              tflint --init
+              tflint
+              if ($LASTEXITCODE -ne 0) {
+              Write-Host "TFLint findings detected. Ignoring for now..."
+              exit 0
+              }
+            
+            displayName: TFLint Scan
+            continueOnError: true
+
+  - stage: trivy
+    displayName: trivy
+    dependsOn: []
+    condition: and(succeeded(), ${{ eq(parameters.Trivy, true) }})
+    jobs:
+    - job:
+      steps:
+          - powershell: |
+              Write-Host "===================================="
+              Write-Host "Running Trivy..."
+              Write-Host "===================================="
+
+              trivy config `
+                "$(TerraformWorkingDirectory)" `
+                --severity HIGH,CRITICAL
+
+            displayName: Trivy IaC Scan
+            continueOnError: true
+
+  - stage: checkov
+    displayName: checkov
+    dependsOn: []
+    condition: and(succeeded(), ${{ eq(parameters.Checkov, true) }})
+    jobs:
+    - job:
+      steps:
+          - powershell: |
+              Write-Host "===================================="
+              Write-Host "Running Checkov..."
+              Write-Host "===================================="
+
+              checkov `
+                -d "$(TerraformWorkingDirectory)" `
+                --framework terraform
+              if ($LASTEXITCODE -ne 0) {
+              Write-Host "Checkov findings detected. Ignoring for now..."
+              exit 0
+              }
+              
+            displayName: Checkov Scan
+            continueOnError: true
+
+  - stage: gitleaks
+    displayName: gitleaks
+    dependsOn: []
+    condition: and(succeeded(), ${{ eq(parameters.Gitleaks, true) }})
+    jobs:
+    - job:
+      steps:
+          - powershell: |
+              Write-Host "===================================="
+              Write-Host "Running Gitleaks..."
+              Write-Host "===================================="
+
+              gitleaks detect `
+                --source "$(TerraformWorkingDirectory)" `
+                --redact `
+                --exit-code 1
+
+            displayName: Gitleaks Secret Scan
+            continueOnError: true
+
+  - stage: TerraformInit
+    displayName: Terraform Init
+    condition: and(succeeded(), ${{ eq(parameters.TerraformInit, true) }})
+    dependsOn:
+      - tfsec
+      - tflint
+      - trivy
+      - checkov
+      - gitleaks
+
+    jobs:
+    - job: TerraformInit
+      displayName: Terraform Init
+      steps:
+      - task: TerraformTask@5
+        displayName: Terraform Init
+        inputs:
+          provider: 'azurerm'
+          command: 'init'
+          workingDirectory: '$(TerraformWorkingDirectory)'
+          backendServiceArm: '$(AzureServiceConnection)'
+          backendAzureRmResourceGroupName: '$(BackendResourceGroup)'
+          backendAzureRmStorageAccountName: '$(BackendStorageAccount)'
+          backendAzureRmContainerName: '$(BackendContainer)'
+          backendAzureRmKey: '$(BackendKey)'
+
+
+      - task: TerraformTask@5
+        displayName: Terraform Validate
+        condition: succeeded()
+        inputs:
+          provider: 'azurerm'
+          command: 'validate'
+          workingDirectory: '$(TerraformWorkingDirectory)'
+
+  - stage: TerraformPlan
+    displayName: Terraform Plan
+    dependsOn: TerraformInit
+    condition: and(succeeded(), ${{ eq(parameters.TerraformPlan, true) }})
+    jobs:
+      - job: TerraformPlan
+        displayName: Terraform Plan
+        steps:
+        - task: TerraformTask@5
+          displayName: Terraform Init
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: '$(TerraformWorkingDirectory)'
+            backendServiceArm: '$(AzureServiceConnection)'
+            backendAzureRmResourceGroupName: '$(BackendResourceGroup)'
+            backendAzureRmStorageAccountName: '$(BackendStorageAccount)'
+            backendAzureRmContainerName: '$(BackendContainer)'
+            backendAzureRmKey: '$(BackendKey)'
+        - task: TerraformTask@5
+          displayName: Terraform Plan
+          inputs:
+            provider: 'azurerm'
+            command: 'plan'
+            workingDirectory: '$(TerraformWorkingDirectory)'
+            environmentServiceNameAzureRM: '$(AzureServiceConnection)'
+
+  - stage: Approval
+    displayName: Manual Validation
+    dependsOn: TerraformPlan
+    condition: and(succeeded(), ${{ eq(parameters.ManualApproval, true) }})
+    pool: server
+    jobs:
+      - job: Approval
+        displayName: Manual Approval
+        steps:
+        - task: ManualValidation@1
+          displayName: Manual Validation
+          inputs:
+            notifyUsers: 'vikash@hello.com'
+
+  - stage: Apply
+    displayName: Terraform Apply
+    dependsOn: Approval
+    condition: and(succeeded(), ${{ eq(parameters.TerraformApply, true) }})
+    jobs:
+      - job: Apply
+        displayName: Terraform Apply
+        steps:
+        - task: TerraformTask@5
+          displayName: Terraform Init
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: '$(TerraformWorkingDirectory)'
+            backendServiceArm: '$(AzureServiceConnection)'
+            backendAzureRmResourceGroupName: '$(BackendResourceGroup)'
+            backendAzureRmStorageAccountName: '$(BackendStorageAccount)'
+            backendAzureRmContainerName: '$(BackendContainer)'
+            backendAzureRmKey: '$(BackendKey)'
+        - task: TerraformTask@5
+          displayName: Terraform Apply
+          inputs:
+            provider: 'azurerm'
+            command: 'apply'
+            workingDirectory: '$(TerraformWorkingDirectory)'
+            commandOptions: '--auto-approve'
+            environmentServiceNameAzureRM: '$(AzureServiceConnection)'
+
+        # - task: TerraformTask@5
+        #   displayName: Terraform Destroy
+        #   inputs:
+        #     provider: 'azurerm'
+        #     command: 'destroy'
+        #     workingDirectory: '$(TerraformWorkingDirectory)'
+        #     commandOptions: '--auto-approve'
+        #     environmentServiceNameAzureRM: 'for-pipeline'
