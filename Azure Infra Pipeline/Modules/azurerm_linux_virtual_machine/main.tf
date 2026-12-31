@@ -12,6 +12,11 @@ resource "azurerm_linux_virtual_machine" "vm" {
     data.azurerm_network_interface.nic_data[each.key].id
   ]
 
+   # Install Nginx automatically - This is custom data block to run custom script on the VM.
+  custom_data = base64encode(templatefile("${path.module}/cloud-init.yaml", {
+    nginx_enabled = true
+  }))
+
   os_disk {
     caching              = each.value.caching
     storage_account_type = each.value.storage_account_type
