@@ -1,0 +1,145 @@
+pool:
+ vmImage: ubuntu-latest
+
+trigger: none
+  # - feature/*
+
+stages:
+  - stage: BuildStage
+    displayName: Build Stage
+    dependsOn: []
+    jobs:
+    - job: NpmInstall
+      displayName: Npm Install & Build
+      steps:
+      - task: Npm@1
+        displayName: Npm Install
+        inputs:
+          command: 'install'
+          workingDir: '$(Build.SourcesDirectory)/'
+      
+      - task: Npm@1
+        displayName: Npm Build
+        inputs:
+          command: 'custom'
+          workingDir: '$(Build.SourcesDirectory)/' # Build.SourcesDirectory is a predefined Azure DevOps variable that tells you the location (folder path - C:\agent\_work\1\s) on the build agent where your source code repository is downloaded.
+          customCommand: 'run build'               # - $(Build.SourcesDirectory) = repository's local path.
+# When your Azure Pipeline runs, Azure DevOps needs to download your Git repository onto an agent so that it can execute commands such as:
+# - terraform init
+# - terraform plan
+# - docker build
+# - npm install
+# - mvn clean install
+
+      # Verify build output
+      - script: |
+              echo "Source Directory:"
+              echo "$(Build.SourcesDirectory)"
+
+              echo "Build Output Directory:"
+              ls -lah "$(Build.SourcesDirectory)/dist"
+
+              echo "Current Working Directory:"
+              pwd
+        displayName: Verify Build Output
+
+      - task: PublishBuildArtifacts@1
+        inputs:
+          PathtoPublish: '$(Build.SourcesDirectory)/dist'
+          ArtifactName: 'nextops-artifacts'
+          publishLocation: 'Container'
+
+
+  - stage: Deploy
+    displayName: Deploy Stage
+    jobs:
+    - job: DeployJob
+      displayName: Deploy Artifacts
+      steps:
+      - task: DownloadBuildArtifacts@1
+        displayName: Download Artifacts
+        inputs:
+          buildType: 'current'
+          downloadType: 'single'
+          artifactName: 'nextops-artifacts'
+          downloadPath: '$(Build.ArtifactStagingDirectory)/nextops-dashboard/dist'
+
+      # Verify Download
+      - script: |
+          echo "Downloaded Artifact:"
+          ls -lah "$(Build.ArtifactStagingDirectory)/nextops-dashboard/dist/nextops-artifacts"
+        displayName: Verify Downloaded Artifacts
+
+
+      # STEP 1: Add temporary NSG inbound rule
+      - task: AzureCLI@2
+        displayName: Add NSG SSH Rule
+        inputs:
+          azureSubscription: 'for-pipeline'
+          scriptType: bash
+          scriptLocation: inlineScript
+          inlineScript: |
+            set -e
+
+            az network nsg rule create \
+              --resource-group "$(az network nsg list --query "[?name=='vm-nsg'].resourceGroup | [0]" -o tsv)" \
+              --nsg-name "vm-nsg" \
+              --name "ado-ssh-allow" \
+              --priority 3000 \
+              --direction Inbound \
+              --access Allow \
+              --protocol Tcp \
+              --source-address-prefixes "$(curl -4 -fsS https://api.ipify.org)/32" \
+              --source-port-ranges "*" \
+              --destination-address-prefixes "*" \
+              --destination-port-ranges 22
+
+            echo "NSG rule added successfully."
+
+
+#STEP 2 ============COPYING FILES OVER SSH================
+      - task: CopyFilesOverSSH@0
+        displayName: Copying artifacts
+        inputs:
+          sshEndpoint: 'frontend-vm'
+          sourceFolder: '$(Build.ArtifactStagingDirectory)/nextops-dashboard/dist'
+          contents: '**'
+          targetFolder: '/home/azureuser'
+          readyTimeout: '20000'
+
+#STEP 3: Remove temporary SSH inbound rule
+      - task: AzureCLI@2
+        displayName: Remove Temporary NSG SSH Rule
+        condition: always()
+        inputs:
+          azureSubscription: 'for-pipeline'
+          scriptType: bash
+          scriptLocation: inlineScript
+          inlineScript: |
+            set -e
+
+            az network nsg rule delete \
+              --resource-group "$(az network nsg list --query "[?name=='vm-nsg'].resourceGroup | [0]" -o tsv)" \
+              --nsg-name "vm-nsg" \
+              --name "ado-ssh-allow"
+
+            echo "SSH inbound rule removed successfully."
+
+
+# #STEP 4: Moving Artifacts to /var/www/html folder
+#       - task: SSH@0
+#         displayName: Copying artifacts to html folder
+#         inputs:
+#           sshEndpoint: 'frontend-vm'
+#           runOptions: 'commands'
+#           commands: 'sudo cp -r /home/azureuser/nextops-artifacts/* /var/www/html/'
+#           readyTimeout: '20000'
+
+# #STEP 5: Reload Nginx
+#       - task: SSH@0
+#         displayName: Reload Nginx
+#         inputs:
+#           sshEndpoint: 'frontend-vm'
+#           runOptions: 'commands'
+#           commands: 'systemctl reload nginx'
+#           readyTimeout: '20000'
