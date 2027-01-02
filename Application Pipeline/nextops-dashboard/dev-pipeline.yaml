@@ -12,11 +12,28 @@ stages:
     - job: NpmInstall
       displayName: Npm Install & Build
       steps:
+
+  # TASK 1 - Npm Install to download the dependencies inside /node_modules folder.
       - task: Npm@1
         displayName: Npm Install
         inputs:
           command: 'install'
-          workingDir: '$(Build.SourcesDirectory)/'
+          workingDir: '$(Build.SourcesDirectory)/' #Azure DevOps checks out the repository into $(Build.SourcesDirectory) by default.
+
+# - $(Build.SourcesDirectory) = repository's local path.
+# Your directory structure during pipeline execution will look approximately like this:
+# $(Build.SourcesDirectory)/
+# │
+# ├── public/
+# ├── src/
+# ├── .gitignore
+# ├── Dockerfile
+# ├── frontend-pipeline.yml
+# ├── index.html
+# ├── nginx.conf
+# ├── package-lock.json
+# └── package.json
+#Notice that Azure DevOps does not necessarily create an additional nextops-dashboard/ directory inside Build.SourcesDirectory.
 
 # NPM Install kya karega?
 # 1. Repository mein package.json check karega.
@@ -24,12 +41,14 @@ stages:
 # 3. Dependencies download karega.
 # 4. Repository ke andar node_modules directory create/update karega.          
       
+
+  # TASK 2 - Npm Build to build the code and convert to HTML,CSS & JS inside the /dist folder.
       - task: Npm@1
         displayName: Npm Build
         inputs:
           command: 'custom'
           workingDir: '$(Build.SourcesDirectory)/' # Build.SourcesDirectory is a predefined Azure DevOps variable that tells you the location (folder path - C:\agent\_work\1\s) on the build agent where your source code repository is downloaded.
-          customCommand: 'run build'               # - $(Build.SourcesDirectory) = repository's local path.
+          customCommand: 'run build'               
 # When your Azure Pipeline runs, Azure DevOps needs to download your Git repository onto an agent so that it can execute commands such as:
 # - terraform init
 # - terraform plan
@@ -49,6 +68,7 @@ stages:
               pwd
         displayName: Verify Build Output
 
+ # TASK 3 - Publish the output Artifacts from Agent Node to the Azure Pipeline Server Container.
       - task: PublishBuildArtifacts@1
         inputs:
           PathtoPublish: '$(Build.SourcesDirectory)/dist' # Ye batata hai ki agent ki kaunsi directory ko artifact ke roop mein publish karna hai.
