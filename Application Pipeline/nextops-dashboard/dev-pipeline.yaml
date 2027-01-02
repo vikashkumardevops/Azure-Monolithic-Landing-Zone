@@ -17,6 +17,12 @@ stages:
         inputs:
           command: 'install'
           workingDir: '$(Build.SourcesDirectory)/'
+
+# NPM Install kya karega?
+# 1. Repository mein package.json check karega.
+# 2. Required dependencies identify karega.
+# 3. Dependencies download karega.
+# 4. Repository ke andar node_modules directory create/update karega.          
       
       - task: Npm@1
         displayName: Npm Build
@@ -45,12 +51,24 @@ stages:
 
       - task: PublishBuildArtifacts@1
         inputs:
-          PathtoPublish: '$(Build.SourcesDirectory)/dist'
-          ArtifactName: 'nextops-artifacts'
-          publishLocation: 'Container'
+          PathtoPublish: '$(Build.SourcesDirectory)/dist' # Ye batata hai ki agent ki kaunsi directory ko artifact ke roop mein publish karna hai.
+          ArtifactName: 'nextops-artifacts' #Azure DevOps mein published artifact ko hum ye naam de rahe hain.
+          publishLocation: 'Container' # Iska matlab artifact ko Azure Pipelines ke build artifact storage (Container) mein publish karna hai.
+
+# Ab ek important difference samajh:
+# - PathtoPublish = Agent par source location. (/home/vsts/work/1/s/dist) - Matlab sirf dist folder ka content publish hoga.
+# - ArtifactName = Published artifact ka naam. # Ye artifact ka logical naam hai, local folder ka naam zaroori nahi.
+# - publishLocation = Artifact kahan store hoga. #Yaani artifact agent se Azure DevOps server-side storage mein upload hoga.
 
 
-  - stage: Deploy
+  - stage: Deploy # Is stage ka purpose hai BuildStage mein publish kiye gaye artifacts ko download karna.
+#   Ek important concept:
+# Azure DevOps mein stages ke beech agent change ho sakta hai.
+# Suppose:
+# - BuildStage Agent A par execute hua.
+# - DeployStage Agent B par execute hua.
+# Agent A ke local files automatically Agent B par available nahi honge.
+# Isliye hum artifact ko Azure DevOps storage mein publish karte hain aur next stage mein download karte hain.
     displayName: Deploy Stage
     jobs:
     - job: DeployJob
@@ -59,10 +77,10 @@ stages:
       - task: DownloadBuildArtifacts@1
         displayName: Download Artifacts
         inputs:
-          buildType: 'current'
-          downloadType: 'single'
-          artifactName: 'nextops-artifacts'
-          downloadPath: '$(Build.ArtifactStagingDirectory)/nextops-dashboard/dist'
+          buildType: 'current' #Iska meaning hai ki current pipeline run ke artifacts download karo.
+          downloadType: 'single' #Iska meaning hai ki sirf ek specific artifact download karna hai.
+          artifactName: 'nextops-artifacts' #Ye batata hai ki kaunsa artifact download karna hai.
+          downloadPath: '$(Build.ArtifactStagingDirectory)/nextops-dashboard/dist' #Ye batata hai ki downloaded artifact agent ki kis directory mein save hoga. (/home/vsts/work/1/a/frontend-artifacts)
 
       # Verify Download
       - script: |
